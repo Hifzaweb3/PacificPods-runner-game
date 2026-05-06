@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>My Runner Game</title>
+  <style>
+    body { margin: 0; background: #000; display: flex; justify-content: center; }
+    canvas { border: 2px solid #fff; }
+  </style>
+</head>
+<body>
+<canvas id="game" width="400" height="600"></canvas>
+<script>
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  // === APNI PHOTO YAHAN ===
+  const playerImg = new Image();
+  playerImg.src = 'photo.png'; // Apni photo ka naam yahan rakho
+
+  const player = {
+    x: 175, y: 450,
+    width: 50, height: 70,
+    lane: 1, // 0=left, 1=middle, 2=right
+    jumping: false,
+    vy: 0
+  };
+
+  const lanes = [100, 200, 300];
+  let obstacles = [];
+  let coins = [];
+  let score = 0;
+  let speed = 4;
+  let gameOver = false;
+
+  // Controls
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft' && player.lane > 0) player.lane--;
+    if (e.key === 'ArrowRight' && player.lane < 2) player.lane++;
+    if (e.key === 'ArrowUp' && !player.jumping) {
+      player.jumping = true;
+      player.vy = -15;
+    }
+  });
+
+  function spawnObstacle() {
+    const lane = Math.floor(Math.random() * 3);
+    obstacles.push({ x: lanes[lane], y: -50, width: 40, height: 40, lane });
+  }
+
+  function spawnCoin() {
+    const lane = Math.floor(Math.random() * 3);
+    coins.push({ x: lanes[lane], y: -30, r: 12, lane });
+  }
+
+  let frameCount = 0;
+
+  function update() {
+    if (gameOver) return;
+    frameCount++;
+
+    // Player lane movement
+    player.x += (lanes[player.lane] - 25 - player.x) * 0.2;
+
+    // Jump physics
+    if (player.jumping) {
+      player.vy += 0.8;
+      player.y += player.vy;
+      if (player.y >= 450) { player.y = 450; player.jumping = false; player.vy = 0; }
+    }
+
+    // Spawn
+    if (frameCount % 80 === 0) spawnObstacle();
+    if (frameCount % 60 === 0) spawnCoin();
+
+    // Move obstacles
+    obstacles.forEach(o => o.y += speed);
+    coins.forEach(c => c.y += speed);
+
+    // Collision - obstacle
+    obstacles = obstacles.filter(o => {
+      if (o.y > 700) return false;
+      if (Math.abs(o.x - player.x) < 35 &&
+          Math.abs(o.y - player.y) < 50) {
+        gameOver = true;
+      }
+      return true;
+    });
+
+    // Collision - coins
+    coins = coins.filter(c => {
+      if (c.y > 700) return false;
+      if (Math.abs(c.x - player.x) < 40 &&
+          Math.abs(c.y - player.y) < 40) {
+        score += 10;
+        return false;
+      }
+      return true;
+    });
+
+    score++;
+    if (frameCount % 300 === 0) speed += 0.5;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, 400, 600);
+
+    // Background
+    ctx.fillStyle = '#1a1a2e';
+    ctx.fillRect(0, 0, 400, 600);
+
+    // Lanes
+    ctx.strokeStyle = '#ffffff33';
+    ctx.lineWidth = 2;
+    [150, 250].forEach(x => {
+      ctx.beginPath();
+      ctx.setLineDash([20, 20]);
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 600);
+      ctx.stroke();
+    });
+
+    // Player (apni photo)
+    if (playerImg.complete) {
+      ctx.drawImage(playerImg, player.x - 25, player.y - 35, player.width, player.height);
+    } else {
+      ctx.fillStyle = '#00f';
+      ctx.fillRect(player.x - 25, player.y - 35, player.width, player.height);
+    }
+
+    // Obstacles
+    obstacles.forEach(o => {
+      ctx.fillStyle = '#e74c3c';
+      ctx.fillRect(o.x - 20, o.y - 20, o.width, o.height);
+    });
+
+    // Coins
+    coins.forEach(c => {
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#f1c40f';
+      ctx.fill();
+    });
+
+    // Score
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px Arial';
+    ctx.fillText('Score: ' + score, 10, 30);
+
+    // Game Over
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.fillRect(0, 0, 400, 600);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 40px Arial';
+      ctx.fillText('GAME OVER', 80, 280);
+      ctx.font = '20px Arial';
+      ctx.fillText('Score: ' + score, 170, 330);
+      ctx.fillText('Press R to Restart', 120, 370);
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'r' || e.key === 'R') {
+      gameOver = false; score = 0; speed = 4;
+      obstacles = []; coins = []; frameCount = 0;
+      player.lane = 1; player.y = 450;
+    }
+  });
+
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  loop();
+</script>
+</body>
+</html>
